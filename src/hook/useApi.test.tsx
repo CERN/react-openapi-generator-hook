@@ -91,6 +91,29 @@ describe('useApi', () => {
     expect(method).not.toHaveBeenCalled()
   })
 
+  it('does not re-execute inline object parameters after a rerender', async () => {
+    const method = vi.fn().mockResolvedValue({ data: { ok: true } })
+    apiFactory.mockReturnValue({ [methodName]: method })
+
+    const { rerender } = renderHook(
+      () => useApi({
+        apiFactory,
+        methodName,
+        requestParameters: { param1: 'value1' },
+        requestOptions: { onUploadProgress: () => {} },
+      }),
+      { wrapper }
+    )
+
+    await waitFor(() => {
+      expect(method).toHaveBeenCalledTimes(1)
+    })
+
+    rerender()
+
+    expect(method).toHaveBeenCalledTimes(1)
+  })
+
   it('should throw if used outside OpenApiProvider', () => {
     expect(() =>
       renderHook(() =>

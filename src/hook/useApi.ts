@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AxiosError, AxiosInstance, AxiosResponse, isAxiosError } from 'axios'
 import { useOpenApiGenerator } from '../context/OpenApiContextProvider'
 import { Configuration } from '../../open-api-configuration/configuration'
-import { isAxiosCancel, mergeRequestOptions } from '../helpers/helpers'
+import { isAxiosCancel, mergeRequestOptions, useStable } from '../helpers/helpers'
 
 export function useApi<
   ApiFactory,
@@ -36,6 +36,8 @@ export function useApi<
   }
 ) {
   const { apiFactory, methodName, requestParameters, requestOptions } = apiParams
+  const stableRequestParameters = useStable(requestParameters)
+  const stableRequestOptions = useStable(requestOptions)
 
   type Method = ApiFactory[MethodName] extends (...args: infer Args) =>
     infer Return ? (...args: Args) => Return : never
@@ -76,7 +78,7 @@ export function useApi<
       try {
         const method = apiInstance[methodName] as Method
         const mergedOptions = mergeRequestOptions<Options & { signal: AbortSignal }>(
-          requestOptions as Options & { signal: AbortSignal } | undefined,
+          stableRequestOptions as Options & { signal: AbortSignal } | undefined,
           options as Options & { signal: AbortSignal } | undefined,
           abortRef.current.signal
         )
@@ -105,7 +107,7 @@ export function useApi<
         }
       }
     },
-    [apiInstance, methodName, requestOptions, abort]
+    [apiInstance, methodName, stableRequestOptions, abort]
   )
 
   /**
@@ -113,12 +115,12 @@ export function useApi<
    */
   useEffect(() => {
     if (!options?.manual) {
-      execute(requestParameters, requestOptions).catch(() => {
+      execute(stableRequestParameters, stableRequestOptions).catch(() => {
         // Intentionally discarding errors for the auto-execution case
         // because execute already sets the error state inside the hook
       })
     }
-  }, [requestParameters, requestOptions, options?.manual, execute])
+  }, [stableRequestParameters, stableRequestOptions, options?.manual, execute])
 
   /**
    * abort if the api instance (or method) identity changes while a request is in flight
