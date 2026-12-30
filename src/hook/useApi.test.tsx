@@ -183,4 +183,36 @@ describe('useApi', () => {
         { wrapper }
       )
     })
+
+  it('does not refire automatic execution for inline factories or special request options', async () => {
+    const methodName = 'fetchData' as const
+    const method = vi.fn().mockResolvedValue({ data: { ok: true } })
+    const wrapper = createOpenApiTestWrapper()
+
+    const { rerender } = renderHook(
+      ({ rerenderCount }) => {
+        void rerenderCount
+        return useApi({
+          apiFactory: () => ({ [methodName]: method }),
+          methodName,
+          requestParameters: { petId: 4 },
+          requestOptions: {
+            onUploadProgress: () => undefined,
+            params: new URLSearchParams({ a: '1' }),
+          },
+        })
+      },
+      { wrapper, initialProps: { rerenderCount: 0 } }
+    )
+
+    await waitFor(() => expect(method).toHaveBeenCalledTimes(1))
+
+    for (let rerenderCount = 1; rerenderCount <= 3; rerenderCount++) {
+      await act(async () => {
+        rerender({ rerenderCount })
+      })
+    }
+
+    await waitFor(() => expect(method).toHaveBeenCalledTimes(1))
+  })
 })

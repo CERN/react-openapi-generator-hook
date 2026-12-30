@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AxiosError, AxiosInstance, AxiosResponse, isAxiosError } from 'axios'
 import { useOpenApiGenerator } from '../context/OpenApiContextProvider'
 import { Configuration } from '../../open-api-configuration/configuration'
-import { isAxiosCancel, mergeRequestOptions } from '../helpers/helpers'
+import { isAxiosCancel, mergeRequestOptions, stableStringify } from '../helpers/helpers'
 
 export function useApi<
   ApiFactory,
@@ -49,6 +49,8 @@ export function useApi<
 
   const abortRef = useRef<AbortController | null>(null)
   const reqIdRef = useRef(0)
+  const argsRef = useRef({ requestParameters, requestOptions })
+  argsRef.current = { requestParameters, requestOptions }
 
   const abort = useCallback(() => {
     abortRef.current?.abort()
@@ -64,6 +66,8 @@ export function useApi<
     () => apiFactory(configuration, baseUrl, axiosInstance),
     [configuration, baseUrl, axiosInstance, apiFactory]
   )
+  const apiInstanceRef = useRef(apiInstance)
+  apiInstanceRef.current = apiInstance
 
   const execute = useCallback(
     async (params?: Params, options?: Options): Promise<AxiosResponse<Response>> => {
@@ -74,9 +78,10 @@ export function useApi<
       setLoading(true)
       setError(null)
       try {
-        const method = apiInstance[methodName] as Method
+        const method = apiInstanceRef.current[methodName] as Method
+        const liveArgs = argsRef.current
         const mergedOptions = mergeRequestOptions<Options & { signal: AbortSignal }>(
-          requestOptions as Options & { signal: AbortSignal } | undefined,
+          liveArgs.requestOptions as Options & { signal: AbortSignal } | undefined,
           options as Options & { signal: AbortSignal } | undefined,
           abortRef.current.signal
         )
@@ -105,27 +110,29 @@ export function useApi<
         }
       }
     },
-    [apiInstance, methodName, requestOptions, abort]
+    [methodName, abort]
   )
+
+  const requestParametersKey = stableStringify(requestParameters)
 
   /**
    * Execute request on component mount if option.manual !== true
    */
   useEffect(() => {
     if (!options?.manual) {
-      execute(requestParameters, requestOptions).catch(() => {
+      execute(argsRef.current.requestParameters, argsRef.current.requestOptions).catch(() => {
         // Intentionally discarding errors for the auto-execution case
         // because execute already sets the error state inside the hook
       })
     }
-  }, [requestParameters, requestOptions, options?.manual, execute])
+  }, [requestParametersKey, options?.manual, execute])
 
   /**
    * abort if the api instance (or method) identity changes while a request is in flight
    */
   useEffect(() => {
     return () => abort()
-  }, [options?.configurationId, apiInstance, methodName])
+  }, [options?.configurationId, configuration, baseUrl, axiosInstance, methodName, abort])
 
   return [{ data, error, loading }, execute, abort] as const
 }
