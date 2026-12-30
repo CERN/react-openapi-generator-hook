@@ -2,7 +2,14 @@
 //
 // SPDX-License-Identifier: MIT
 
+import { useRef } from 'react'
 import { CanceledError, isAxiosError } from 'axios'
+
+export function useStable<T>(value: T): T {
+  const ref = useRef(value)
+  if (JSON.stringify(ref.current) !== JSON.stringify(value)) ref.current = value
+  return ref.current
+}
 
 /**
  * Merges the base options with the runtime options.

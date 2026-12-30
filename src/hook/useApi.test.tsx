@@ -100,7 +100,7 @@ describe('useApi', () => {
         apiFactory,
         methodName,
         requestParameters: { param1: 'value1' },
-        requestOptions: { option1: 'value1' },
+        requestOptions: { onUploadProgress: () => {} },
       }),
       { wrapper }
     )
@@ -111,9 +111,7 @@ describe('useApi', () => {
 
     rerender()
 
-    await waitFor(() => {
-      expect(method).toHaveBeenCalledTimes(1)
-    })
+    expect(method).toHaveBeenCalledTimes(1)
   })
 
   it('should throw if used outside OpenApiProvider', () => {
