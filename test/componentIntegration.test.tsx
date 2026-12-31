@@ -109,8 +109,16 @@ describe('Run component integration tests', () => {
     const methodName = 'fetchData'
     const method = makePendingMethodRejectOnAbort()
     const apiFactory = vi.fn(() => ({ [methodName]: method }))
+    const callerController = new AbortController()
 
-    render(<TestConsumer apiFactory={apiFactory} methodName={methodName} />, { wrapper })
+    render(
+      <TestConsumer
+        apiFactory={apiFactory}
+        methodName={methodName}
+        requestOptions={{ signal: callerController.signal }}
+      />,
+      { wrapper }
+    )
 
     fireEvent.click(screen.getByTestId('start'))
     expect(screen.getByTestId('loading')).toBeInTheDocument()
@@ -122,6 +130,36 @@ describe('Run component integration tests', () => {
     expect(screen.queryByTestId('loading')).not.toBeInTheDocument()
     expect(screen.queryByTestId('error')).not.toBeInTheDocument()
     expect(screen.queryByTestId('data')).not.toBeInTheDocument()
+    expect(callerController.signal.aborted).toBe(false)
+  })
+
+  it('cancels the previous request when a new request starts with a caller signal', async () => {
+    const methodName = 'fetchData'
+    const method = makePendingMethodRejectOnAbort()
+    const apiFactory = vi.fn(() => ({ [methodName]: method }))
+    const callerController = new AbortController()
+
+    render(
+      <TestConsumer
+        apiFactory={apiFactory}
+        methodName={methodName}
+        requestOptions={{ signal: callerController.signal }}
+      />,
+      { wrapper }
+    )
+
+    fireEvent.click(screen.getByTestId('start'))
+    const firstSignal = method.mock.calls[0][0]?.signal
+
+    fireEvent.click(screen.getByTestId('start'))
+    const secondSignal = method.mock.calls[1][0]?.signal
+
+    await act(async () => {})
+
+    expect(firstSignal.aborted).toBe(true)
+    expect(secondSignal.aborted).toBe(false)
+    expect(callerController.signal.aborted).toBe(false)
+    expect(screen.getByTestId('loading')).toBeInTheDocument()
   })
 
   it('auto-executes on mount when manual=false', async () => {
