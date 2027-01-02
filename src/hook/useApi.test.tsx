@@ -69,6 +69,102 @@ describe('useApi', () => {
     expect(state.data).toEqual(mockResponse.data)
     expect(state.error).toBeNull()
     expect(state.loading).toBe(false)
+    expect(method).toHaveBeenCalledWith(
+      requestParameters,
+      expect.objectContaining({ ...requestOptions, signal: expect.anything() })
+    )
+  })
+
+  it('uses configured requestParameters when execute is called without arguments', async () => {
+    const mockResponse = { data: { result: 'success' } }
+    const method = vi.fn().mockResolvedValue(mockResponse)
+    apiFactory.mockReturnValue({ [methodName]: method })
+
+    const { result } = renderHook(() =>
+      useApi(
+        {
+          apiFactory,
+          methodName,
+          requestParameters,
+          requestOptions,
+        },
+        { manual: true }
+      ),
+    { wrapper }
+    )
+
+    const [, execute] = result.current
+
+    await act(async () => {
+      await execute()
+    })
+
+    expect(method).toHaveBeenCalledTimes(1)
+    expect(method).toHaveBeenCalledWith(
+      requestParameters,
+      expect.objectContaining({ ...requestOptions, signal: expect.anything() })
+    )
+  })
+
+  it('prefers runtime requestParameters over the configured ones', async () => {
+    const mockResponse = { data: { result: 'success' } }
+    const method = vi.fn().mockResolvedValue(mockResponse)
+    apiFactory.mockReturnValue({ [methodName]: method })
+
+    const { result } = renderHook(() =>
+      useApi(
+        {
+          apiFactory,
+          methodName,
+          requestParameters,
+          requestOptions,
+        },
+        { manual: true }
+      ),
+    { wrapper }
+    )
+
+    const [, execute] = result.current
+    const runtimeParameters = { param1: 'override' }
+
+    await act(async () => {
+      await execute(runtimeParameters, { option1: 'runtime' })
+    })
+
+    expect(method).toHaveBeenCalledTimes(1)
+    expect(method).toHaveBeenCalledWith(
+      runtimeParameters,
+      expect.objectContaining({ option1: 'runtime', signal: expect.anything() })
+    )
+  })
+
+  it('passes options as first argument for methods without requestParameters', async () => {
+    const mockResponse = { data: { result: 'success' } }
+    const method = vi.fn().mockResolvedValue(mockResponse)
+    apiFactory.mockReturnValue({ [methodName]: method })
+
+    const { result } = renderHook(() =>
+      useApi(
+        {
+          apiFactory,
+          methodName,
+          requestOptions,
+        },
+        { manual: true }
+      ),
+    { wrapper }
+    )
+
+    const [, execute] = result.current
+
+    await act(async () => {
+      await execute()
+    })
+
+    expect(method).toHaveBeenCalledTimes(1)
+    expect(method).toHaveBeenCalledWith(
+      expect.objectContaining({ ...requestOptions, signal: expect.anything() })
+    )
   })
 
   it('should not execute API call if manual option is true', () => {
