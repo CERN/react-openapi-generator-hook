@@ -80,8 +80,9 @@ export function useApi<
           options as Options & { signal: AbortSignal } | undefined,
           abortRef.current.signal
         )
-        const response = await (params !== undefined
-          ? method(params, mergedOptions)
+        const effectiveParams = params ?? requestParameters
+        const response = await (effectiveParams !== undefined
+          ? method(effectiveParams, mergedOptions)
           : method(mergedOptions)) as AxiosResponse<Response>
 
         if (reqIdRef.current === myReqId) {
@@ -105,7 +106,7 @@ export function useApi<
         }
       }
     },
-    [apiInstance, methodName, requestOptions, abort]
+    [apiInstance, methodName, requestParameters, requestOptions, abort]
   )
 
   /**
